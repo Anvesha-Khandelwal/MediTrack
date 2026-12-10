@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import com.meditrack.app.data.MedicineEntity
 import com.meditrack.app.ui.components.MediCard
 import com.meditrack.app.ui.theme.*
+import com.meditrack.app.util.DateTimeUtils
+import com.meditrack.app.util.DisposalSuggestionEngine
 import com.meditrack.app.viewmodel.DisposalViewModel
 
 private val DISPOSAL_METHODS = listOf(
@@ -278,6 +280,21 @@ fun DisposalScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+
+            // ── Personalised disposal suggestion ───────────────────────────────
+            if (preselectedMedicine != null) {
+                val suggestion = remember(preselectedMedicine) {
+                    val daysLeft = preselectedMedicine.expiryDate?.let {
+                        DateTimeUtils.daysUntilExpiry(it)
+                    }
+                    DisposalSuggestionEngine.suggest(preselectedMedicine, daysLeft)
+                }
+                PersonalisedSuggestionCard(
+                    medicine = preselectedMedicine,
+                    suggestion = suggestion
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+            }
 
             // ── Quick reference (collapsible) ───────────────────────────────────
             MediCard {
@@ -1072,6 +1089,251 @@ private fun TypeChip(
                 maxLines = 2,
                 lineHeight = 13.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun PersonalisedSuggestionCard(
+    medicine: MedicineEntity,
+    suggestion: DisposalSuggestionEngine.DisposalSuggestion
+) {
+    var stepsExpanded by remember { mutableStateOf(true) }
+
+    val headerColor = when (suggestion.urgency) {
+        DisposalSuggestionEngine.Urgency.CRITICAL -> Color(0xFFB71C1C)
+        DisposalSuggestionEngine.Urgency.HIGH     -> Color(0xFFE65100)
+        DisposalSuggestionEngine.Urgency.MEDIUM   -> Color(0xFFF57F17)
+        DisposalSuggestionEngine.Urgency.NORMAL   -> TealDark
+    }
+    val headerBg = when (suggestion.urgency) {
+        DisposalSuggestionEngine.Urgency.CRITICAL -> Color(0xFFFFEBEE)
+        DisposalSuggestionEngine.Urgency.HIGH     -> Color(0xFFFFF3E0)
+        DisposalSuggestionEngine.Urgency.MEDIUM   -> Color(0xFFFFFDE7)
+        DisposalSuggestionEngine.Urgency.NORMAL   -> Color(0xFFE0F2F1)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = WhiteBackground),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column {
+            // ── Urgency header ────────────────────────────────────────────────
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBg)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Column {
+                    Text(
+                        suggestion.urgencyLabel,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = headerColor
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        "Personalised guidance for  ${medicine.name}  •  ${medicine.medicineType}",
+                        fontSize = 12.sp,
+                        color = headerColor.copy(alpha = 0.75f)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.padding(16.dp)) {
+
+                // ── Recommended method ────────────────────────────────────────
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(headerColor.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("♻️", fontSize = 16.sp)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Recommended Method",
+                            fontSize = 12.sp,
+                            color = MediumGray,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            suggestion.recommendedMethod,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OnWhite,
+                            lineHeight = 18.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // ── Why this method ───────────────────────────────────────────
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = headerBg
+                ) {
+                    Text(
+                        "ℹ️  ${suggestion.reason}",
+                        fontSize = 13.sp,
+                        color = headerColor.copy(alpha = 0.85f),
+                        lineHeight = 18.sp,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // ── Personalised steps (collapsible) ─────────────────────────
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { stepsExpanded = !stepsExpanded },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "✅  Step-by-Step for ${medicine.name}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TakenGreen
+                    )
+                    Icon(
+                        if (stepsExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = TakenGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = stepsExpanded,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        suggestion.steps.forEachIndexed { i, step ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(TakenGreen.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "${i + 1}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TakenGreen
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    step,
+                                    fontSize = 13.sp,
+                                    color = OnWhite,
+                                    modifier = Modifier.weight(1f),
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // ── Do NOTs ───────────────────────────────────────────────────
+                Text(
+                    "🚫  Specifically for ${medicine.name} — Never:",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ErrorRed
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                suggestion.doNots.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            "✗ ",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ErrorRed,
+                            modifier = Modifier.width(20.dp)
+                        )
+                        Text(
+                            item,
+                            fontSize = 13.sp,
+                            color = OnWhite,
+                            modifier = Modifier.weight(1f),
+                            lineHeight = 18.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // ── Environmental note ────────────────────────────────────────
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = TealPrimary.copy(alpha = 0.08f)
+                ) {
+                    Row(modifier = Modifier.padding(10.dp)) {
+                        Text("🌍 ", fontSize = 14.sp)
+                        Text(
+                            suggestion.environmentalNote,
+                            fontSize = 12.sp,
+                            color = TealDark,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // ── Pharmacy badge if required ────────────────────────────────
+                if (suggestion.isPharmacyReturnRequired) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = headerColor.copy(alpha = 0.10f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🏥", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Pharmacy return is recommended for ${medicine.name}. " +
+                                "Any UK pharmacy accepts this free of charge — no receipt needed.",
+                                fontSize = 12.sp,
+                                color = headerColor,
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

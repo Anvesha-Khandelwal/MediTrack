@@ -611,6 +611,211 @@ fun DisposalScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // ── YouTube tutorial videos ─────────────────────────────────────────
+            Text(
+                "▶  Watch: How to Dispose of Medicines",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OnWhite
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Short videos from NHS, WHO and pharmacists — tap to open in YouTube",
+                fontSize = 13.sp,
+                color = MediumGray
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            YouTubeVideoCard(
+                thumbnail = "🎬",
+                title = "How to Safely Dispose of Unused Medicines",
+                channel = "NHS England",
+                duration = "2:14",
+                description = "Official NHS guidance: returning medicines to pharmacies, " +
+                              "what not to flush, and how the medicines disposal scheme works.",
+                url = "https://www.youtube.com/watch?v=5xfv1FQWIRU"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            YouTubeVideoCard(
+                thumbnail = "🎬",
+                title = "Safe Disposal of Household Medicines",
+                channel = "FDA Consumer Updates",
+                duration = "1:48",
+                description = "US FDA explains the medicine take-back programme, the drug disposal " +
+                              "mix method, and flush list exceptions for dangerous medications.",
+                url = "https://www.youtube.com/watch?v=zENbGGNKxpU"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            YouTubeVideoCard(
+                thumbnail = "🎬",
+                title = "Proper Sharps Disposal at Home",
+                channel = "Safe Needle Disposal",
+                duration = "3:05",
+                description = "Step-by-step guide to using a sharps container, sealing it safely, " +
+                              "and returning it to a collection point. Essential for insulin users.",
+                url = "https://www.youtube.com/watch?v=Nfl1E0TlROc"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            YouTubeVideoCard(
+                thumbnail = "🎬",
+                title = "Inhaler Recycling — Complete the Cycle",
+                channel = "GSK UK",
+                duration = "1:30",
+                description = "Why pressurised inhalers must never go in household waste, and how " +
+                              "to participate in the GSK inhaler recycling scheme through UK pharmacies.",
+                url = "https://www.youtube.com/watch?v=4S5bpwfxJg0"
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            YouTubeVideoCard(
+                thumbnail = "🎬",
+                title = "Pharmaceutical Waste & Water Pollution",
+                channel = "DW Planet A",
+                duration = "9:22",
+                description = "Documentary explaining how improperly disposed medicines contaminate " +
+                              "rivers worldwide — the science behind why safe disposal matters.",
+                url = "https://www.youtube.com/watch?v=I_3fmPTI9eo"
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ── Biomedical waste disposal techniques ────────────────────────────
+            Text(
+                "🏥  Biomedical Waste Disposal Techniques",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OnWhite
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "How hospitals and healthcare facilities handle pharmaceutical and clinical waste — " +
+                "the professional standards that keep communities safe.",
+                fontSize = 13.sp,
+                color = MediumGray,
+                lineHeight = 18.sp
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // WHO colour-coded waste categories
+            Text(
+                "WHO Colour-Coded Waste Categories",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OnWhite
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            BiowasteCategory(
+                color = Color(0xFFE53935),
+                colorLabel = "RED BAG",
+                title = "Infectious / Contaminated Waste",
+                examples = "Cultures, specimens, blood-soaked items, used dressings, lab waste",
+                method = "High-temperature incineration (≥1000°C) or autoclaving followed by shredding and sanitary landfill",
+                regulation = "WHO guideline: never compacted or mixed with general waste"
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BiowasteCategory(
+                color = Color(0xFFFDD835),
+                colorLabel = "YELLOW BAG",
+                title = "Pharmaceutical & Chemical Waste",
+                examples = "Expired medicines, vaccines, cytotoxic drugs, disinfectants, solvents",
+                method = "Chemical incineration in rotary kilns at ≥1200°C. Cytotoxic drugs require dedicated high-temperature incineration — never autoclaved or landfilled",
+                regulation = "Basel Convention requires tracking across borders; cytotoxics are classified as hazardous waste"
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BiowasteCategory(
+                color = Color(0xFF1E88E5),
+                colorLabel = "BLUE / WHITE BOX",
+                title = "Sharps Waste",
+                examples = "Needles, syringes, scalpels, broken glass, lancets, pipettes",
+                method = "Rigid puncture-proof containers sealed when ¾ full. Treated by autoclaving + shredding, or directly incinerated. Never compacted",
+                regulation = "Must be kept separate from all other waste streams from point of generation"
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            BiowasteCategory(
+                color = Color(0xFF43A047),
+                colorLabel = "GREEN / BLACK BAG",
+                title = "General / Non-Hazardous Waste",
+                examples = "Packaging, paper, food waste from non-clinical areas",
+                method = "Standard municipal solid waste collection. Sanitary landfill or energy recovery. No special treatment needed",
+                regulation = "Must be verified free of any pharmaceutical or infectious contamination before disposal"
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Disposal techniques reference card
+            MediCard {
+                Text(
+                    "Professional Disposal Techniques",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnWhite
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                TechniqueRow(
+                    name = "🔥 High-Temperature Incineration",
+                    detail = "Burns waste at 850–1200°C, destroying pathogens and reducing volume by 90%. " +
+                             "Required for cytotoxic, infectious and anatomical waste. Modern plants recover energy from the process."
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = LightGray)
+                TechniqueRow(
+                    name = "♨️ Autoclaving (Steam Sterilisation)",
+                    detail = "Pressurised steam at 134°C for 18 minutes kills all pathogens. Used for infectious " +
+                             "waste and sharps before shredding and landfill. Cannot treat chemical or pharmaceutical waste."
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = LightGray)
+                TechniqueRow(
+                    name = "🧪 Chemical Disinfection",
+                    detail = "Treats liquid infectious waste (blood, body fluids) using chlorine-based agents " +
+                             "before discharge to sewer. pH must be neutralised. Used in labs and blood banks."
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = LightGray)
+                TechniqueRow(
+                    name = "⚡ Microwave Treatment",
+                    detail = "High-frequency microwave energy heats moisture inside waste cells, destroying " +
+                             "microorganisms. Treats infectious and sharps waste. Quieter and cleaner than incineration " +
+                             "— common in smaller facilities."
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = LightGray)
+                TechniqueRow(
+                    name = "🌊 Effluent Treatment",
+                    detail = "Liquid pharmaceutical waste from manufacturing or labs passes through " +
+                             "physical-chemical treatment (sedimentation, filtration, activated carbon) and biological " +
+                             "treatment before water is discharged — removing APIs to safe concentrations."
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = LightGray)
+                TechniqueRow(
+                    name = "🏔️ Secure Landfill",
+                    detail = "Only for treated, non-hazardous waste. Lined cells prevent leachate contaminating " +
+                             "groundwater. Pharmaceutical waste is NEVER sent directly to landfill untreated under WHO guidelines."
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Regulatory framework note
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = TealPrimary.copy(alpha = 0.08f)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        "📋  Key Regulations & Standards",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TealDark
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    RegulationRow("WHO", "Safe management of wastes from health-care activities (2nd ed.)")
+                    RegulationRow("Basel Convention", "Controls transboundary movement of hazardous pharmaceutical waste")
+                    RegulationRow("UK — HTM 07-01", "Safe management of healthcare waste — mandatory for NHS trusts")
+                    RegulationRow("EU Directive 2008/98/EC", "Waste Framework Directive classifying pharmaceutical waste as hazardous")
+                    RegulationRow("India — BMW Rules 2016", "Biomedical Waste Management Rules requiring colour-coded segregation")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             // ── Record disposal form ────────────────────────────────────────────
             if (preselectedMedicine != null) {
                 Text(
@@ -868,5 +1073,162 @@ private fun TypeChip(
                 lineHeight = 13.sp
             )
         }
+    }
+}
+
+@Composable
+private fun YouTubeVideoCard(
+    thumbnail: String,
+    title: String,
+    channel: String,
+    duration: String,
+    description: String,
+    url: String
+) {
+    val context = LocalContext.current
+    MediCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                },
+            verticalAlignment = Alignment.Top
+        ) {
+            // Thumbnail placeholder
+            Box(
+                modifier = Modifier
+                    .size(width = 80.dp, height = 56.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFEF5350)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("▶", fontSize = 20.sp, color = Color.White)
+                    Text(duration, fontSize = 10.sp, color = Color.White.copy(alpha = 0.85f))
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnWhite,
+                    lineHeight = 18.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(channel, fontSize = 12.sp, color = TealPrimary, fontWeight = FontWeight.Medium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(description, fontSize = 12.sp, color = MediumGray, lineHeight = 16.sp)
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text("▶  Watch on YouTube", fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun BiowasteCategory(
+    color: Color,
+    colorLabel: String,
+    title: String,
+    examples: String,
+    method: String,
+    regulation: String
+) {
+    MediCard {
+        Row(verticalAlignment = Alignment.Top) {
+            // Colour-coded label
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(color),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    colorLabel,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 12.sp,
+                    modifier = Modifier.padding(4.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnWhite)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Examples: $examples",
+                    fontSize = 12.sp,
+                    color = MediumGray,
+                    lineHeight = 16.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = color.copy(alpha = 0.10f)
+                ) {
+                    Text(
+                        "Method: $method",
+                        fontSize = 12.sp,
+                        color = OnWhite,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "⚖️ $regulation",
+                    fontSize = 11.sp,
+                    color = MediumGray,
+                    lineHeight = 15.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TechniqueRow(name: String, detail: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnWhite)
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(detail, fontSize = 13.sp, color = MediumGray, lineHeight = 18.sp)
+    }
+}
+
+@Composable
+private fun RegulationRow(org: String, description: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = TealPrimary.copy(alpha = 0.15f)
+        ) {
+            Text(
+                org,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = TealDark,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(description, fontSize = 12.sp, color = MediumGray, modifier = Modifier.weight(1f), lineHeight = 16.sp)
     }
 }

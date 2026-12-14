@@ -24,6 +24,7 @@ import com.meditrack.app.ui.screens.DisposalScreen
 import com.meditrack.app.ui.screens.EditMedicineScreen
 import com.meditrack.app.ui.screens.HistoryScreen
 import com.meditrack.app.ui.screens.HomeScreen
+import com.meditrack.app.ui.screens.HospitalWasteScreen
 import com.meditrack.app.ui.screens.InventoryScreen
 import com.meditrack.app.ui.screens.MedicinesScreen
 import com.meditrack.app.ui.screens.OnboardingScreen
@@ -136,7 +137,10 @@ fun MediTrackNavHost() {
 
             // --- Profile ---
             composable(Screen.Profile.route) {
-                ProfileScreen(viewModel = viewModel(factory = factory))
+                ProfileScreen(
+                    viewModel = viewModel(factory = factory),
+                    onOpenHospitalWaste = { navController.navigate("hospital_waste") }
+                )
             }
 
             // --- Add Medicine ---
@@ -186,6 +190,11 @@ fun MediTrackNavHost() {
                     preselectedMedicine = null,
                     onBack = { navController.popBackStack() }
                 )
+            }
+
+            // --- Hospital Waste Management ---
+            composable("hospital_waste") {
+                HospitalWasteScreen(onBack = { navController.popBackStack() })
             }
         }
     }

@@ -2,11 +2,14 @@ package com.meditrack.app.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Info
@@ -25,7 +28,10 @@ import com.meditrack.app.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(viewModel: SettingsViewModel) {
+fun ProfileScreen(
+    viewModel: SettingsViewModel,
+    onOpenHospitalWaste: () -> Unit = {}
+) {
     val displayName by viewModel.displayName.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -166,6 +172,68 @@ fun ProfileScreen(viewModel: SettingsViewModel) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Hospital waste management shortcut
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenHospitalWaste() },
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A237E)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.LocalHospital,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Hospital Waste Management",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        "WHO colour-coded categories, treatment technologies,\nsafety protocols & regulatory framework",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.75f),
+                        lineHeight = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HospitalBadge("6 Waste Types")
+                        HospitalBadge("7 Technologies")
+                        HospitalBadge("NHS + WHO")
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    Icons.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.70f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         // About section
         MediCard {
             Text("About MedCycle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = OnWhite)
@@ -198,5 +266,21 @@ fun ProfileScreen(viewModel: SettingsViewModel) {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun HospitalBadge(label: String) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.18f)
+    ) {
+        Text(
+            label,
+            fontSize = 10.sp,
+            color = Color.White,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }

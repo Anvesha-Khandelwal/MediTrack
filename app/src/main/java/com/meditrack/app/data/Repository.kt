@@ -67,11 +67,13 @@ class MediTrackRepository(
     // --- Settings ---
     val displayName: Flow<String> = settingsStore.displayName
     val notificationsEnabled: Flow<Boolean> = settingsStore.notificationsEnabled
+    val alarmSoundEnabled: Flow<Boolean> = settingsStore.alarmSoundEnabled
     val onboardingDone: Flow<Boolean> = settingsStore.onboardingDone
     val expiryWarningDays: Flow<Int> = settingsStore.expiryWarningDays
 
     suspend fun setDisplayName(name: String) = settingsStore.setDisplayName(name)
     suspend fun setNotificationsEnabled(enabled: Boolean) = settingsStore.setNotificationsEnabled(enabled)
+    suspend fun setAlarmSoundEnabled(enabled: Boolean) = settingsStore.setAlarmSoundEnabled(enabled)
     suspend fun setOnboardingDone(done: Boolean) = settingsStore.setOnboardingDone(done)
     suspend fun setExpiryWarningDays(days: Int) = settingsStore.setExpiryWarningDays(days)
 

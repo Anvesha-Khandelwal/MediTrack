@@ -104,7 +104,7 @@ class HomeViewModel(
         }
     }
 
-    fun loadDemoData() {
+    fun loadDemoData(context: android.content.Context? = null) {
         viewModelScope.launch {
             val today = DateTimeUtils.todayIso()
 
@@ -208,6 +208,12 @@ class HomeViewModel(
             for (med in samples) {
                 val id = repository.insertMedicine(med)
                 insertedIds.add(id)
+                if (context != null) {
+                    com.meditrack.app.notification.ReminderScheduler.scheduleMedicineReminders(
+                        context,
+                        med.copy(id = id)
+                    )
+                }
             }
 
             // Pre-record 2 disposal events (for the 2 expired medicines)

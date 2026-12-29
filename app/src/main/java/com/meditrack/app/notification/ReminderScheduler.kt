@@ -6,42 +6,57 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.meditrack.app.MainActivity
 import com.meditrack.app.data.MedicineEntity
+import com.meditrack.app.util.DateTimeUtils
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 
 /**
- * Schedules and cancels alarms for medicine reminders using AlarmManager.
- *
- * NOTE: Exact alarm delivery is best-effort. Android may delay or batch alarms
- * when battery saver mode is on or the manufacturer applies aggressive app-killing.
- * We use setExactAndAllowWhileIdle() for maximum reliability but cannot guarantee
- * the exact delivery time under all device conditions.
+ * Schedules and cancels exact alarms for medicine reminders using [AlarmManager].
+ * Uses [AlarmManager.setAlarmClock] when exact alarms are permitted so medicine alarms
+ * wake the device reliably out of Doze mode at the scheduled time.
  */
 object ReminderScheduler {
 
     private const val TAG = "ReminderScheduler"
+    private const val SNOOZE_CODE_OFFSET = 1_000_000
+    private const val TEST_ALARM_REQUEST_CODE = 9_999_999
 
     /**
-     * Schedules daily repeating alarms for all reminder times of a medicine.
-     * Each (medicineId, timeSlot) gets a unique request code so we can cancel individually.
+     * Schedules daily alarms for all reminder times of a medicine,
+     * respecting its startDate and endDate.
      */
     fun scheduleMedicineReminders(context: Context, medicine: MedicineEntity) {
+        val today = DateTimeUtils.todayIso()
+        if (medicine.endDate != null && medicine.endDate < today) {
+            return
+        }
+
         val times = medicine.reminderTimes.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         for (time in times) {
-            scheduleAlarm(context, medicine.id, medicine.name, medicine.dosage, time)
+            scheduleAlarm(
+                context = context,
+                medicineId = medicine.id,
+                medicineName = medicine.name,
+                dosage = medicine.dosage,
+                timeStr = time,
+                startDate = medicine.startDate
+            )
         }
     }
 
     /**
      * Schedules a single alarm for one time slot.
-     * Alarms repeat daily.
      */
     private fun scheduleAlarm(
         context: Context,
         medicineId: Long,
         medicineName: String,
         dosage: String,
-        timeStr: String  // "HH:mm"
+        timeStr: String,  // "HH:mm"
+        startDate: String
     ) {
         val parts = timeStr.split(":")
         if (parts.size < 2) return
@@ -49,8 +64,16 @@ object ReminderScheduler {
         val minute = parts[1].toIntOrNull() ?: return
 
         val requestCode = getRequestCode(medicineId, timeStr)
-
         val calendar = Calendar.getInstance().apply {
+            // If startDate is in the future, start from startDate
+            val today = DateTimeUtils.todayIso()
+            if (startDate > today) {
+                try {
+                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                    sdf.parse(startDate)?.let { date -> time = date }
+                } catch (_: Exception) {
+                }
+            }
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
@@ -62,10 +85,11 @@ object ReminderScheduler {
         }
 
         val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra("medicine_id", medicineId)
-            putExtra("medicine_name", medicineName)
-            putExtra("dosage", dosage)
-            putExtra("reminder_time", timeStr)
+            putExtra(AlarmService.EXTRA_MEDICINE_ID, medicineId)
+            putExtra(AlarmService.EXTRA_MEDICINE_NAME, medicineName)
+            putExtra(AlarmService.EXTRA_DOSAGE, dosage)
+            putExtra(AlarmService.EXTRA_REMINDER_TIME, timeStr)
+            putExtra(AlarmService.EXTRA_IS_SNOOZE, false)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -75,36 +99,104 @@ object ReminderScheduler {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        scheduleExactOrFallback(context, calendar.timeInMillis, pendingIntent, "$medicineName at $timeStr")
+    }
+
+    /**
+     * Schedules a one-shot snooze alarm [delayMinutes] from now.
+     */
+    fun scheduleSnoozeAlarm(
+        context: Context,
+        medicineId: Long,
+        medicineName: String,
+        dosage: String,
+        reminderTime: String,
+        delayMinutes: Int = 10
+    ) {
+        val triggerAtMillis = System.currentTimeMillis() + delayMinutes * 60_000L
+        val requestCode = getRequestCode(medicineId, reminderTime) + SNOOZE_CODE_OFFSET
+
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(AlarmService.EXTRA_MEDICINE_ID, medicineId)
+            putExtra(AlarmService.EXTRA_MEDICINE_NAME, medicineName)
+            putExtra(AlarmService.EXTRA_DOSAGE, dosage)
+            putExtra(AlarmService.EXTRA_REMINDER_TIME, reminderTime)
+            putExtra(AlarmService.EXTRA_IS_SNOOZE, true)
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        scheduleExactOrFallback(context, triggerAtMillis, pendingIntent, "Snooze $medicineName")
+    }
+
+    /**
+     * Schedules an immediate test alarm [delaySeconds] from now so users can verify
+     * alarm ringing and notifications.
+     */
+    fun scheduleTestAlarm(context: Context, delaySeconds: Int = 3) {
+        val triggerAtMillis = System.currentTimeMillis() + delaySeconds * 1000L
+        val nowTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(triggerAtMillis)
+
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(AlarmService.EXTRA_MEDICINE_ID, 0L)
+            putExtra(AlarmService.EXTRA_MEDICINE_NAME, "Test Medicine")
+            putExtra(AlarmService.EXTRA_DOSAGE, "1 tablet — Test Alarm")
+            putExtra(AlarmService.EXTRA_REMINDER_TIME, nowTime)
+            putExtra(AlarmService.EXTRA_IS_SNOOZE, false)
+            putExtra("is_test_alarm", true)
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            TEST_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        scheduleExactOrFallback(context, triggerAtMillis, pendingIntent, "Test Alarm")
+    }
+
+    private fun scheduleExactOrFallback(
+        context: Context,
+        triggerAtMillis: Long,
+        pendingIntent: PendingIntent,
+        label: String
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val showIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
 
         try {
-            // On API 31+ we need canScheduleExactAlarms() to be true for exact alarms
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    // Exact alarm allowed even in Doze mode
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        calendar.timeInMillis,
-                        pendingIntent
-                    )
-                } else {
-                    // Fall back to inexact alarm if exact alarm permission not granted
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        calendar.timeInMillis,
-                        pendingIntent
-                    )
-                    Log.w(TAG, "Exact alarm not permitted; using inexact alarm for $medicineName at $timeStr")
-                }
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                alarmManager.canScheduleExactAlarms()
             } else {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                true
+            }
+
+            if (canExact) {
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
                     pendingIntent
                 )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+                Log.w(TAG, "Exact alarm not permitted; using inexact alarm for $label")
             }
         } catch (e: SecurityException) {
-            Log.e(TAG, "Failed to schedule alarm for $medicineName at $timeStr: ${e.message}")
+            Log.e(TAG, "Failed to schedule alarm for $label: ${e.message}")
         }
     }
 
@@ -116,22 +208,24 @@ object ReminderScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         for (time in times) {
             val requestCode = getRequestCode(medicine.id, time)
-            val intent = Intent(context, ReminderReceiver::class.java)
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                requestCode,
-                intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
-            )
-            if (pendingIntent != null) {
-                alarmManager.cancel(pendingIntent)
+            for (code in listOf(requestCode, requestCode + SNOOZE_CODE_OFFSET)) {
+                val intent = Intent(context, ReminderReceiver::class.java)
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    code,
+                    intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+                )
+                if (pendingIntent != null) {
+                    alarmManager.cancel(pendingIntent)
+                }
             }
         }
     }
 
     /**
-     * Restores all alarms from the database — called after device reboot
-     * or when notifications are re-enabled.
+     * Restores all alarms from the database — called after device reboot,
+     * app startup, or when notifications are re-enabled.
      */
     fun restoreAllReminders(context: Context, medicines: List<MedicineEntity>) {
         for (medicine in medicines) {
@@ -142,9 +236,9 @@ object ReminderScheduler {
 
     /**
      * Generates a unique request code per (medicineId, timeSlot) pair.
-     * Formula ensures no collisions for reasonable IDs.
      */
-    private fun getRequestCode(medicineId: Long, timeStr: String): Int {
-        return ((medicineId % 10000).toInt() * 10000) + timeStr.replace(":", "").toInt()
+    fun getRequestCode(medicineId: Long, timeStr: String): Int {
+        val timeDigits = timeStr.replace(":", "").toIntOrNull() ?: 0
+        return ((medicineId.coerceAtLeast(0L) % 10000).toInt() * 10000) + timeDigits
     }
 }

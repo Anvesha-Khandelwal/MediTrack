@@ -92,12 +92,13 @@ fun MediTrackNavHost() {
             // --- Home ---
             composable(Screen.Home.route) {
                 val homeViewModel = viewModel<com.meditrack.app.viewmodel.HomeViewModel>(factory = factory)
+                val context = androidx.compose.ui.platform.LocalContext.current
                 HomeScreen(
                     viewModel = homeViewModel,
                     onAddMedicine = { navController.navigate("add_medicine") },
                     onViewSchedule = { navController.navigate("medicines") },
                     onMarkDose = { med, time, status -> homeViewModel.recordDose(med, time, status) },
-                    onLoadDemoData = { homeViewModel.loadDemoData() },
+                    onLoadDemoData = { homeViewModel.loadDemoData(context) },
                     onOpenDisposalGuide = { navController.navigate("disposal_guide") }
                 )
             }

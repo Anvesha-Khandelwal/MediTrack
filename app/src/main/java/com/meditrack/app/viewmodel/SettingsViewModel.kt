@@ -27,6 +27,9 @@ class SettingsViewModel(
     val notificationsEnabled: StateFlow<Boolean> =
         repository.notificationsEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
+    val alarmSoundEnabled: StateFlow<Boolean> =
+        repository.alarmSoundEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val expiryWarningDays: StateFlow<Int> =
         repository.expiryWarningDays.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 30)
 
@@ -53,6 +56,13 @@ class SettingsViewModel(
                 }
                 _message.value = "Notifications disabled"
             }
+        }
+    }
+
+    fun setAlarmSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAlarmSoundEnabled(enabled)
+            _message.value = if (enabled) "Alarm sound enabled" else "Alarm sound muted (notifications only)"
         }
     }
 

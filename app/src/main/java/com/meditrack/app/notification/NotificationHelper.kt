@@ -1,5 +1,6 @@
 package com.meditrack.app.notification
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -18,15 +19,20 @@ object NotificationHelper {
     const val CHANNEL_ID = "medicine_reminders"
     const val CHANNEL_NAME = "Medicine Reminders"
 
+    const val ALARM_CHANNEL_ID = "medicine_alarms"
+    const val ALARM_CHANNEL_NAME = "Medicine Alarms"
+
     const val EXPIRY_CHANNEL_ID = "expiry_alerts"
     const val EXPIRY_CHANNEL_NAME = "Expiry Alerts"
 
     /**
-     * Creates the reminder notification channel. Safe to call multiple times.
+     * Creates the reminder and alarm notification channels. Safe to call multiple times.
      */
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            val reminderChannel = NotificationChannel(
                 CHANNEL_ID,
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
@@ -34,8 +40,20 @@ object NotificationHelper {
                 description = "Reminders to take your medicines on time"
                 enableVibration(true)
             }
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(reminderChannel)
+
+            // Silent high-importance channel for AlarmService because AlarmService plays
+            // the looping alarm ringtone on USAGE_ALARM directly via MediaPlayer.
+            val alarmChannel = NotificationChannel(
+                ALARM_CHANNEL_ID,
+                ALARM_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Full-screen alarms when medicine dose time arrives"
+                setSound(null, null)
+                enableVibration(false)
+            }
+            manager.createNotificationChannel(alarmChannel)
         }
     }
 
@@ -58,38 +76,163 @@ object NotificationHelper {
     }
 
     /**
+     * Builds a rich medication reminder/alarm notification with full-screen intent
+     * and Take / Snooze / Dismiss action buttons.
+     */
+    fun buildReminderNotification(
+        context: Context,
+        notificationId: Int,
+        medicineId: Long,
+        medicineName: String,
+        dosage: String,
+        reminderTime: String,
+        isAlarmRinging: Boolean = false,
+        isSnooze: Boolean = false
+    ): Notification {
+        createChannel(context)
+
+        val channelId = if (isAlarmRinging) ALARM_CHANNEL_ID else CHANNEL_ID
+
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val openAppPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            openAppIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val alarmActivityIntent = Intent(context, AlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AlarmService.EXTRA_MEDICINE_ID, medicineId)
+            putExtra(AlarmService.EXTRA_MEDICINE_NAME, medicineName)
+            putExtra(AlarmService.EXTRA_DOSAGE, dosage)
+            putExtra(AlarmService.EXTRA_REMINDER_TIME, reminderTime)
+            putExtra(AlarmService.EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(AlarmService.EXTRA_IS_SNOOZE, isSnooze)
+        }
+        val fullScreenPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId + 200_000,
+            alarmActivityIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val takePendingIntent = createActionPendingIntent(
+            context,
+            AlarmActionReceiver.ACTION_TAKE,
+            notificationId,
+            notificationId + 300_000,
+            medicineId,
+            medicineName,
+            dosage,
+            reminderTime
+        )
+        val snoozePendingIntent = createActionPendingIntent(
+            context,
+            AlarmActionReceiver.ACTION_SNOOZE,
+            notificationId,
+            notificationId + 400_000,
+            medicineId,
+            medicineName,
+            dosage,
+            reminderTime
+        )
+        val dismissPendingIntent = createActionPendingIntent(
+            context,
+            AlarmActionReceiver.ACTION_DISMISS,
+            notificationId,
+            notificationId + 500_000,
+            medicineId,
+            medicineName,
+            dosage,
+            reminderTime
+        )
+
+        val titlePrefix = if (isSnooze) "Snoozed: " else ""
+        val contentText = buildString {
+            if (dosage.isNotBlank()) append("$dosage — ")
+            append("Scheduled at $reminderTime")
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_medication)
+            .setContentTitle("${titlePrefix}Time to take $medicineName")
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(if (isAlarmRinging) fullScreenPendingIntent else openAppPendingIntent)
+            .addAction(R.drawable.ic_medication, "Mark Taken", takePendingIntent)
+            .addAction(R.drawable.ic_medication, "Snooze 10m", snoozePendingIntent)
+            .addAction(R.drawable.ic_medication, "Dismiss", dismissPendingIntent)
+            .setOngoing(isAlarmRinging)
+            .setAutoCancel(!isAlarmRinging)
+
+        if (isAlarmRinging) {
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        }
+
+        return builder.build()
+    }
+
+    private fun createActionPendingIntent(
+        context: Context,
+        action: String,
+        notificationId: Int,
+        requestCode: Int,
+        medicineId: Long,
+        medicineName: String,
+        dosage: String,
+        reminderTime: String
+    ): PendingIntent {
+        val intent = Intent(context, AlarmActionReceiver::class.java).apply {
+            this.action = action
+            putExtra(AlarmService.EXTRA_MEDICINE_ID, medicineId)
+            putExtra(AlarmService.EXTRA_MEDICINE_NAME, medicineName)
+            putExtra(AlarmService.EXTRA_DOSAGE, dosage)
+            putExtra(AlarmService.EXTRA_REMINDER_TIME, reminderTime)
+            putExtra(AlarmService.EXTRA_NOTIFICATION_ID, notificationId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    /**
      * Builds and shows a medication reminder notification.
      */
     fun showReminder(
         context: Context,
         notificationId: Int,
+        medicineId: Long = -1L,
         medicineName: String,
         dosage: String,
-        reminderTime: String
+        reminderTime: String,
+        isSnooze: Boolean = false
     ) {
-        createChannel(context)
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val notification = buildReminderNotification(
+            context = context,
+            notificationId = notificationId,
+            medicineId = medicineId,
+            medicineName = medicineName,
+            dosage = dosage,
+            reminderTime = reminderTime,
+            isAlarmRinging = false,
+            isSnooze = isSnooze
         )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_medication)
-            .setContentTitle("Time to take $medicineName")
-            .setContentText("$dosage — Scheduled at $reminderTime")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
-
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(notificationId, notification)
+    }
+
+    fun cancelNotification(context: Context, notificationId: Int) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(notificationId)
     }
 
     /**

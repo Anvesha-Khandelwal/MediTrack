@@ -23,12 +23,14 @@ class SettingsStore(private val context: Context) {
     companion object {
         private val DISPLAY_NAME = stringPreferencesKey("display_name")
         private val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        private val ALARM_SOUND_ENABLED = booleanPreferencesKey("alarm_sound_enabled")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val EXPIRY_WARNING_DAYS = intPreferencesKey("expiry_warning_days")
     }
 
     val displayName: Flow<String> = context.dataStore.data.map { it[DISPLAY_NAME] ?: "" }
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+    val alarmSoundEnabled: Flow<Boolean> = context.dataStore.data.map { it[ALARM_SOUND_ENABLED] ?: true }
     val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[ONBOARDING_DONE] ?: false }
     val expiryWarningDays: Flow<Int> = context.dataStore.data.map { it[EXPIRY_WARNING_DAYS] ?: 30 }
 
@@ -38,6 +40,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setAlarmSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[ALARM_SOUND_ENABLED] = enabled }
     }
 
     suspend fun setOnboardingDone(done: Boolean) {

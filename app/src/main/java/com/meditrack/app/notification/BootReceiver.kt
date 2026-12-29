@@ -4,6 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.meditrack.app.data.MediTrackDatabase
+import com.meditrack.app.data.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Restores all medicine reminder alarms after device reboot.
@@ -14,10 +19,11 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == "android.intent.action.QUICKBOOT_POWERON"
         ) {
-            // Run on a background thread since onReceive must return quickly
-            Thread {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    kotlinx.coroutines.runBlocking {
+                    val enabled = SettingsStore(context).notificationsEnabled.first()
+                    if (enabled) {
                         val medicines = MediTrackDatabase.getInstance(context)
                             .medicineDao()
                             .getAllMedicinesList()
@@ -25,8 +31,10 @@ class BootReceiver : BroadcastReceiver() {
                     }
                 } catch (e: Exception) {
                     android.util.Log.e("BootReceiver", "Restore failed: ${e.message}")
+                } finally {
+                    pendingResult.finish()
                 }
-            }.start()
+            }
         }
     }
 }

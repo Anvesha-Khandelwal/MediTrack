@@ -1,6 +1,16 @@
 package com.meditrack.app.ui.screens
 
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,10 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.meditrack.app.notification.ReminderScheduler
 import com.meditrack.app.ui.components.MediCard
 import com.meditrack.app.ui.theme.*
 import com.meditrack.app.viewmodel.SettingsViewModel
@@ -34,8 +47,27 @@ fun ProfileScreen(
 ) {
     val displayName by viewModel.displayName.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+    val alarmSoundEnabled by viewModel.alarmSoundEnabled.collectAsState()
     val message by viewModel.message.collectAsState()
     val context = LocalContext.current
+
+    var hasNotifPermission by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        )
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPermission = granted
+    }
 
     var nameInput by remember(displayName) { mutableStateOf(displayName) }
 
@@ -116,7 +148,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // Notification settings
+        // Notification & Alarm settings
         MediCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,12 +166,90 @@ fun ProfileScreen(
                 }
                 Switch(
                     checked = notificationsEnabled,
-                    onCheckedChange = { viewModel.setNotificationsEnabled(context, it) },
+                    onCheckedChange = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
+                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        viewModel.setNotificationsEnabled(context, enabled)
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = WhiteBackground,
                         checkedTrackColor = TealPrimary
                     )
                 )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = LightGray)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Alarm, contentDescription = null, tint = TealPrimary)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Alarm Sound & Full-Screen Alert", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = OnWhite)
+                    Text(
+                        "Ring an alarm & wake screen when dose time comes",
+                        fontSize = 12.sp,
+                        color = MediumGray
+                    )
+                }
+                Switch(
+                    checked = alarmSoundEnabled,
+                    enabled = notificationsEnabled,
+                    onCheckedChange = { viewModel.setAlarmSoundEnabled(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = WhiteBackground,
+                        checkedTrackColor = TealPrimary
+                    )
+                )
+            }
+
+            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Spacer(modifier = Modifier.height(10.dp))
+                TextButton(
+                    onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("Grant notification permission to receive alerts", color = ErrorRed, fontSize = 13.sp)
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                if (!alarmManager.canScheduleExactAlarms()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    TextButton(
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            context.startActivity(intent)
+                        },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Text("Allow exact alarms in Settings for on-time alerts", color = AmberWarning, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        ReminderScheduler.scheduleTestAlarm(context, delaySeconds = 3)
+                        Toast.makeText(context, "Test alarm & notification in 3 seconds…", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(Icons.Filled.Alarm, contentDescription = null, modifier = Modifier.size(18.dp), tint = TealPrimary)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Test Alarm & Notification (3s)", color = TealPrimary, fontWeight = FontWeight.SemiBold)
             }
         }
 

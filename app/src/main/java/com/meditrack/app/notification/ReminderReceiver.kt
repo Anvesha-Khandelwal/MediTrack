@@ -3,6 +3,7 @@ package com.meditrack.app.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.meditrack.app.data.MediTrackDatabase
@@ -30,6 +31,12 @@ class ReminderReceiver : BroadcastReceiver() {
         val isTestAlarm = intent.getBooleanExtra("is_test_alarm", false)
 
         if (medicineId == -1L && !isTestAlarm) return
+
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "MediTrack:ReminderReceiverWakeLock"
+        ).apply { acquire(15_000L) }
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -114,6 +121,9 @@ class ReminderReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 Log.e("ReminderReceiver", "Failed to handle reminder: ${e.message}")
             } finally {
+                if (wakeLock.isHeld) {
+                    wakeLock.release()
+                }
                 pendingResult.finish()
             }
         }
